@@ -112,13 +112,13 @@ ISRCs are 12 characters: two letters, three alphanumeric characters, then seven 
 
 Responses have a `data` or `error` envelope, plus `meta.request_id`. Preserve the request ID for debugging; do not log authorization headers. Errors include `error.message` and `error.status`. Quota metadata is endpoint-dependent; bulk reports its own allowance.
 
-For direct-key, non-bulk requests, the current implementation bills one lookup per **200/201 request**. A successful `/tracks/batch/features` request counts once, not once per ISRC. `/tracks/batch/analyze` also currently returns a billed 200; do not describe it as free. Some older API documentation describes different batch billing. Check the current account usage and published contract before making cost promises. This skill describes implemented behavior and does not change billing.
+For direct-key, non-bulk requests, a **200/201** is one lookup, except `/tracks/batch/features`, which counts one lookup for each distinct track it returns features for. Pending and unavailable tracks are not counted. Accounts created before December 22, 2026 count a whole batch as one lookup and keep 1,000 free lookups a month. `/tracks/batch/analyze` also currently returns a billed 200; do not describe it as free. Some older API documentation describes different batch billing. Check the current account usage and published contract before making cost promises. This skill describes implemented behavior and does not change billing.
 
 **202, 4xx and 5xx responses do not consume lookup quota.** Bulk submission's 202 uses its separate row allowance as described above.
 
 | Plan | USD/month | Lookup quota/month | Requests/second | Requests/minute |
 | --- | ---: | ---: | ---: | ---: |
-| Free | 0 | 1,000 | 5 | 100 |
+| Free | 0 | 250 | 5 | 100 |
 | Dev | 19 | 25,000 | 10 | 300 |
 | Pro | 79 | 200,000 | 25 | 1,000 |
 | Scale | 299 | 1,000,000 | 50 | 3,000 |
