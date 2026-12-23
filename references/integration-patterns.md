@@ -115,11 +115,13 @@ async function filterByBpm(isrcs, minBpm, maxBpm) {
     && track.features.bpm >= minBpm && track.features.bpm <= maxBpm);
 }
 
-async function getSimilar(seedIsrcs, { energy, danceability } = {}) {
+async function getSimilar(seedIsrcs, { energy, danceability, valence } = {}) {
   const params = new URLSearchParams();
   seedIsrcs.forEach(isrc => params.append("seed", isrc));
   if (energy !== undefined) params.set("target_energy", String(energy));
   if (danceability !== undefined) params.set("target_danceability", String(danceability));
+  // Pass this when the seeds have a null valence: the target is 0 otherwise.
+  if (valence !== undefined) params.set("target_valence", String(valence));
   params.set("limit", "20");
   const data = await poll(`/recommendations?${params}`, () => false);
   return data.recommendations;
