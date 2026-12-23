@@ -80,7 +80,7 @@
       "files": [],
       "expectations": [
         "Liveness is currently null across sources",
-        "Live valence and instrumentalness are null; live acousticness is null only on analysis_version 1.2",
+        "Live valence and instrumentalness are null; live acousticness is not supplied on analysis_version 1.2 and can be present on 1.3, never promised",
         "Speechiness can be present for live analysis",
         "Loudness is preview-based, not guaranteed full-master loudness; no Spotify-identical promise"
       ]

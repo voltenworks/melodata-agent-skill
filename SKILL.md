@@ -32,7 +32,7 @@ A fully analyzed lookup includes `isrc`, `title`, `artist`, `source`, `analysis_
 
 A track we have not analyzed yet is analyzed while the request waits, up to 5 seconds by default. `?wait=` sets 0 to 20 seconds; 0 answers at once. Set the client timeout longer than the wait.
 
-A **202** means analysis is still pending after the wait, not that features exist. Respect `Retry-After` (usually 10 seconds), bound the number of polls, and use request timeouts. A later **200** can report `status: "unavailable"` with no features. A **200** with `pending_fields` has everything except the fields it lists (`key`, `key_confidence`): ask again later if you need them. Never recurse indefinitely or assume the next request will be ready. Runnable bounded examples are in [integration patterns](references/integration-patterns.md).
+A **202** means analysis is still pending after the wait, not that features exist. Respect `Retry-After` (usually 10 seconds), bound the number of polls, and use request timeouts. A later **200** can report `status: "unavailable"` with no features. A **200** with `pending_fields` lists the fields still being measured (`key`, `key_confidence`): ask again later if you need them. Any other field can still be null, and waiting does not fill it. Never recurse indefinitely or assume the next request will be ready. Runnable bounded examples are in [integration patterns](references/integration-patterns.md).
 
 ## Resolve a title and artist
 
@@ -114,7 +114,7 @@ ISRCs are 12 characters: two letters, three alphanumeric characters, then seven 
 
 Responses have a `data` or `error` envelope, plus `meta.request_id`. Preserve the request ID for debugging; do not log authorization headers. Errors include `error.message` and `error.status`. Quota metadata is endpoint-dependent; bulk reports its own allowance.
 
-For direct-key, non-bulk requests, a **200/201** is one lookup, except `/tracks/batch/features`, which counts one lookup for each distinct track it returns features for. Pending, unavailable and name-only tracks are not counted. Accounts created before December 22, 2026 count a whole batch as one lookup and keep 1,000 free lookups a month. `/tracks/batch/analyze` is one lookup per request, however many tracks it queues; do not describe it as free. A single-track `partial` answer is billed. A single-track `unavailable` answer is not. RapidAPI meters its own requests.
+For direct-key, non-bulk requests, a **200/201** is one lookup, except `/tracks/batch/features`, which counts one lookup for each distinct track it returns features for. Pending, unavailable and name-only tracks are not counted. Accounts created before December 22, 2026 count a whole batch as one lookup and keep 1,000 free lookups a month. `/tracks/batch/analyze` is one lookup per successful request, however many tracks it queues; do not describe it as free. A single-track `partial` answer is billed. A single-track `unavailable` answer is not. RapidAPI meters its own requests.
 
 **202, 4xx and 5xx responses do not consume lookup quota.** Bulk submission's 202 uses its separate row allowance as described above.
 

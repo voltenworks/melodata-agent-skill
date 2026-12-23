@@ -207,4 +207,4 @@ class MeloDataClient:
 
 A 200 feature response with `status: "unavailable"` is a terminal result. Check for `features` before reading BPM or key. Bounded polling does not guarantee completion within that window. Do not repeat a POST with a new key just because a caller timed out.
 
-For ISRC pre-analysis, a queued count only confirms admission. Inspect later feature responses instead of sleeping a fixed 45 seconds and assuming completion. Batch analyze is one lookup per request. Batch features counts each track it returns features for (accounts created before December 22, 2026: one per request). Bulk uses its separate included row allowance.
+For ISRC pre-analysis, a queued count only confirms admission. Inspect later feature responses instead of sleeping a fixed 45 seconds and assuming completion. Batch analyze is one lookup per successful request. Batch features counts each track it returns features for (accounts created before December 22, 2026: one per request). Bulk uses its separate included row allowance.
