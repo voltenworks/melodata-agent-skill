@@ -38,12 +38,12 @@ function failure(response, payload) {
 
 function retryDelay(response) {
   const value = response.headers.get("Retry-After");
-  const seconds = value === null ? 30 : Number(value);
+  const seconds = value === null ? 10 : Number(value);
   // A long cooldown needs a scheduled resume, not an early retry.
   if (Number.isFinite(seconds) && seconds > 60) {
     throw new Error(`Retry later, after ${seconds} seconds`);
   }
-  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 30000;
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 10000;
 }
 
 async function poll(path, pending, maxPolls = 20) {
@@ -161,9 +161,9 @@ class MeloDataClient:
             response = self.session.get(f"{BASE}{path}", timeout=30)
             if response.status_code in (202, 503):
                 try:
-                    delay = float(response.headers.get("Retry-After", "30"))
+                    delay = float(response.headers.get("Retry-After", "10"))
                 except ValueError:
-                    delay = 30
+                    delay = 10
                 if not 0 < delay <= 60:
                     raise RuntimeError("Retry later; response has an unsupported cooldown")
             else:
@@ -205,4 +205,4 @@ class MeloDataClient:
 
 A 200 feature response with `status: "unavailable"` is a terminal result. Check for `features` before reading BPM or key. Bounded polling does not guarantee completion within that window. Do not repeat a POST with a new key just because a caller timed out.
 
-For ISRC pre-analysis, a queued count only confirms admission. Inspect later feature responses instead of sleeping a fixed 45 seconds and assuming completion. Both successful batch endpoints currently use ordinary direct-key request billing; bulk uses its separate included row allowance.
+For ISRC pre-analysis, a queued count only confirms admission. Inspect later feature responses instead of sleeping a fixed 45 seconds and assuming completion. Batch analyze is one lookup per request. Batch features counts each track it returns features for (accounts created before December 22, 2026: one per request). Bulk uses its separate included row allowance.

@@ -10,7 +10,7 @@
         "Uses POST /v1/tracks/batch/features endpoint",
         "Includes Authorization header with Bearer token",
         "Filters results by bpm >= 120 and bpm <= 140",
-        "Handles the case where features may be null (not_found tracks)"
+        "Handles the case where features may be null (analyzing or unavailable tracks)"
       ]
     },
     {
@@ -80,7 +80,7 @@
       "files": [],
       "expectations": [
         "Liveness is currently null across sources",
-        "Live valence, acousticness and instrumentalness are null",
+        "Live valence and instrumentalness are null; live acousticness is null only on analysis_version 1.2",
         "Speechiness can be present for live analysis",
         "Loudness is preview-based, not guaranteed full-master loudness; no Spotify-identical promise"
       ]
@@ -88,11 +88,11 @@
     {
       "id": 8,
       "prompt": "How much quota do errors, a successful 50-track batch, pre-analysis, and a replayed bulk submission consume?",
-      "expected_output": "Separates implemented direct-request billing from bulk row allowance and flags older documentation discrepancies.",
+      "expected_output": "Separates direct lookup billing from the bulk row allowance.",
       "files": [],
       "expectations": [
         "202, 4xx and 5xx consume no lookup quota",
-        "Successful batch/features currently counts one request, not 50 tracks",
+        "Batch/features counts each track it returns features for, up to 50; accounts created before December 22, 2026 count one per request",
         "Successful batch/analyze currently consumes a lookup; not described as free",
         "Accepted bulk input rows count once each, while same-key replays, reads and failed-item retries add no units"
       ]

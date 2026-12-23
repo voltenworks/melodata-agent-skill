@@ -5,7 +5,7 @@ description: Integrate the MeloData music API for ISRC audio-feature lookups, ti
 
 # MeloData API
 
-Contract checked against API v1.4.0 on September 7, 2026.
+Contract checked against API v1.14.0 on December 22, 2026.
 
 **Base URL:** `https://melodata.voltenworks.com/api/v1`
 
@@ -25,12 +25,14 @@ Do not promise every feature for every song. Every numeric feature can be null. 
 ```bash
 curl --fail-with-body \
   -H "Authorization: Bearer $MELODATA_API_KEY" \
-  https://melodata.voltenworks.com/api/v1/tracks/USUG11904206/features
+  https://melodata.voltenworks.com/api/v1/tracks/USAR10300924/features
 ```
 
-A fully analyzed lookup includes `isrc`, `title`, `artist`, `source`, `analysis_version`, and `features`. A metadata-only **200** returns `status: "partial"` with nullable features and can omit `source` and `analysis_version`; treat those fields as optional and partial as a terminal result. Feature keys are `bpm`, `key`, `key_confidence`, `energy`, `danceability`, `valence`, `acousticness`, `loudness`, `instrumentalness`, `speechiness`, `liveness`, and `time_signature`.
+A fully analyzed lookup includes `isrc`, `title`, `artist`, `source`, `analysis_version`, and `features`. A metadata-only **200** returns `status: "partial"` with nullable features and can omit `source` and `analysis_version`; treat those fields as optional and partial as a terminal result. Feature keys are `bpm`, `tempo_confidence`, `key`, `key_confidence`, `energy`, `danceability`, `valence`, `acousticness`, `loudness`, `instrumentalness`, `speechiness`, `liveness`, and `time_signature`.
 
-A **202** means analysis is pending, not that features exist. Respect `Retry-After` (default 30 seconds), bound the number of polls, and use request timeouts. A later **200** can report `status: "unavailable"` with no features. Never recurse indefinitely or assume the next request will be ready. Runnable bounded examples are in [integration patterns](references/integration-patterns.md).
+A track we have not analyzed yet is analyzed while the request waits, up to 5 seconds by default. `?wait=` sets 0 to 20 seconds; 0 answers at once. Set the client timeout longer than the wait.
+
+A **202** means analysis is still pending after the wait, not that features exist. Respect `Retry-After` (usually 10 seconds), bound the number of polls, and use request timeouts. A later **200** can report `status: "unavailable"` with no features. A **200** with `pending_fields` has everything except the fields it lists (`key`, `key_confidence`): ask again later if you need them. Never recurse indefinitely or assume the next request will be ready. Runnable bounded examples are in [integration patterns](references/integration-patterns.md).
 
 ## Resolve a title and artist
 
@@ -42,7 +44,7 @@ Response data contains `query`, `isrc`, `matched`, `confidence`, `confidence_lev
 
 - `exact` or `high`: suitable for automated follow-up, subject to your application's requirements.
 - `medium` or `low`: show the warning and ask the user to verify the recording. Do not silently substitute it.
-- **404**: sources answered but no acceptable match was found.
+- **404**: no confident match. The message says whether a corrected title or artist could help.
 - **503**: a dependency could not answer. Respect `Retry-After`; do not classify it as a missing song.
 
 ## Saved bulk jobs
@@ -98,13 +100,13 @@ Paths below are relative to the base URL.
 
 | Method | Path | Inputs and behavior |
 | --- | --- | --- |
-| GET | `/tracks/{isrc}/metadata` | Title, artist, album, release date, duration, genres |
+| GET | `/tracks/{isrc}/metadata` | Title, artist, album, release date, duration |
 | GET | `/tracks/search` | `q`: 2-200 characters, no `%` or `_`; `limit`: 1-50, default 20; `offset`: 0-10000 |
-| GET | `/artists/{id}` | MusicBrainz artist ID; name, country, genres, track count |
-| GET | `/recommendations` | Repeat `seed` 1-5 times with ISRCs; `limit`: 1-50, default 10; optional `target_bpm`, `target_energy`, `target_danceability`, `target_valence` |
-| POST | `/tracks/batch/features` | Body `{"isrcs":[...]}`, 1-50 ISRCs; inspect each row for features, `not_found`, or `unavailable` |
+| GET | `/recommendations` | Repeat `seed` 1-5 times with ISRCs; `limit`: 1-50, default 10; optional `target_bpm`, `target_energy`, `target_danceability`, `target_valence`. A feature no seed has is aimed at 0, so send `target_valence` when the seeds have a null valence |
+| POST | `/tracks/batch/features` | Body `{"isrcs":[...]}`, 1-50 ISRCs; does not wait. A row has features, or only `status`: `analyzing` (queued, ask again later) or `unavailable`. A track known by name only has no `status` and every feature null (a few have a `bpm`). Rows have no `source` or `analysis_version` |
 | POST | `/tracks/batch/analyze` | Body `{"isrcs":[...]}`, 1-50 ISRCs; returns queued/already-analyzed/already-queued counts, not finished features |
 | POST | `/tracks/{isrc}/reanalyze` | Pro/Scale only, unavailable tracks, 30-day cooldown |
+| GET | `https://melodata.voltenworks.com/api/health` | No key. API status, and `sound_scores`: `ok`, `stopped` or `unknown` |
 
 ISRCs are 12 characters: two letters, three alphanumeric characters, then seven digits. They are case-insensitive. Split longer ISRC lists into batches of at most 50 and respect account rate limits. A fixed sleep does not prove analysis completed.
 
@@ -112,7 +114,7 @@ ISRCs are 12 characters: two letters, three alphanumeric characters, then seven 
 
 Responses have a `data` or `error` envelope, plus `meta.request_id`. Preserve the request ID for debugging; do not log authorization headers. Errors include `error.message` and `error.status`. Quota metadata is endpoint-dependent; bulk reports its own allowance.
 
-For direct-key, non-bulk requests, a **200/201** is one lookup, except `/tracks/batch/features`, which counts one lookup for each distinct track it returns features for. Pending and unavailable tracks are not counted. Accounts created before December 22, 2026 count a whole batch as one lookup and keep 1,000 free lookups a month. `/tracks/batch/analyze` also currently returns a billed 200; do not describe it as free. Some older API documentation describes different batch billing. Check the current account usage and published contract before making cost promises. This skill describes implemented behavior and does not change billing.
+For direct-key, non-bulk requests, a **200/201** is one lookup, except `/tracks/batch/features`, which counts one lookup for each distinct track it returns features for. Pending, unavailable and name-only tracks are not counted. Accounts created before December 22, 2026 count a whole batch as one lookup and keep 1,000 free lookups a month. `/tracks/batch/analyze` is one lookup per request, however many tracks it queues; do not describe it as free. A single-track `partial` answer is billed. A single-track `unavailable` answer is not. RapidAPI meters its own requests.
 
 **202, 4xx and 5xx responses do not consume lookup quota.** Bulk submission's 202 uses its separate row allowance as described above.
 
@@ -123,6 +125,8 @@ For direct-key, non-bulk requests, a **200/201** is one lookup, except `/tracks/
 | Pro | 79 | 200,000 | 25 | 1,000 |
 | Scale | 299 | 1,000,000 | 50 | 3,000 |
 
-Rate-limit headers: `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` (Unix seconds). Non-bulk responses can include `X-Quota-Used` and `X-Quota-Limit`. A 429 can indicate rate limiting, monthly quota exhaustion, or a bulk concurrency limit. Inspect its message and headers; monthly exhaustion is not fixed by rapid retries. Lookup overage is opt-in at $0.002 per lookup. Never enable billing options automatically.
+Rate-limit headers: `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` (Unix milliseconds). Non-bulk responses can include `X-Quota-Used`, `X-Quota-Limit` and `X-Quota-Reset` (Unix seconds). A 429 can mean rate limiting (it has `Retry-After`), the 30-day cooldown on reanalyze (it has `Retry-After` too), a used-up monthly quota, or a bulk limit.
+
+A used-up quota has `error.code: "quota_exhausted"`, with `resets_at`, `topup_url`, `upgrade_url` and an `options` list. Do not retry it. Tell the user they can buy a top-up pack (10,000 lookups for $9, paid once, never expires), upgrade, or wait until `resets_at`. Lookup overage is opt-in at $0.002 per lookup. Never enable billing options automatically.
 
 For new integrations, recheck the [live API docs](https://melodata.voltenworks.com/docs). Treat fields that are absent or null as unknown, never as zero.
