@@ -102,7 +102,7 @@ Paths below are relative to the base URL.
 | --- | --- | --- |
 | GET | `/tracks/{isrc}/metadata` | Title, artist, album, release date, duration |
 | GET | `/tracks/search` | `q`: 2-200 characters, no `%` or `_`; `limit`: 1-50, default 20; `offset`: 0-10000 |
-| GET | `/recommendations` | Repeat `seed` 1-5 times with ISRCs; `limit`: 1-50, default 10; optional `target_bpm`, `target_energy`, `target_danceability`, `target_valence`. A feature no seed has is aimed at 0, so send `target_valence` when the seeds have a null valence |
+| GET | `/recommendations` | Repeat `seed` 1-5 times with ISRCs; `limit`: 1-50, default 10; optional `target_bpm`, `target_energy`, `target_danceability`, `target_valence`. A feature no seed has is skipped unless you send its target |
 | POST | `/tracks/batch/features` | Body `{"isrcs":[...]}`, 1-50 ISRCs; does not wait. A row has features, or only `status`: `analyzing` (queued, ask again later) or `unavailable`. A track known by name only has no `status` and every feature null (a few have a `bpm`). Rows have no `source` or `analysis_version` |
 | POST | `/tracks/batch/analyze` | Body `{"isrcs":[...]}`, 1-50 ISRCs; returns queued/already-analyzed/already-queued counts, not finished features |
 | POST | `/tracks/{isrc}/reanalyze` | Pro/Scale only, unavailable tracks, 30-day cooldown |
@@ -114,7 +114,7 @@ ISRCs are 12 characters: two letters, three alphanumeric characters, then seven 
 
 Responses have a `data` or `error` envelope, plus `meta.request_id`. Preserve the request ID for debugging; do not log authorization headers. Errors include `error.message` and `error.status`. Quota metadata is endpoint-dependent; bulk reports its own allowance.
 
-For direct-key, non-bulk requests, a **200/201** is one lookup, except `/tracks/batch/features`, which counts one lookup for each distinct track it returns features for. Pending, unavailable and name-only tracks are not counted. Accounts created before December 22, 2026 count a whole batch as one lookup and keep 1,000 free lookups a month. `/tracks/batch/analyze` is one lookup per successful request, however many tracks it queues; do not describe it as free. A single-track `partial` answer is billed. A single-track `unavailable` answer is not. RapidAPI meters its own requests.
+For direct-key, non-bulk requests, a **200/201** is one lookup, except `/tracks/batch/features`, which counts one lookup for each distinct track it returns features for. Pending, unavailable and name-only tracks are not counted. Accounts created before December 22, 2026 count a whole batch as one lookup and keep 1,000 free lookups a month. `/tracks/batch/analyze` is one lookup per successful request, however many tracks it queues; do not describe it as free. A single-track `partial` features answer is billed only if it includes a BPM. A single-track `unavailable` answer is not. RapidAPI meters its own requests.
 
 **202, 4xx and 5xx responses do not consume lookup quota.** Bulk submission's 202 uses its separate row allowance as described above.
 
